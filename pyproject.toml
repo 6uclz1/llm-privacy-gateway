@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llm-privacy-gateway"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local privacy gateway for Codex and Claude Code powered by OpenAI Privacy Filter"
 readme = "README.md"
 requires-python = ">=3.11"

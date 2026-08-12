@@ -1,0 +1,19 @@
+FROM ghcr.io/astral-sh/uv:0.11.33-python3.12-bookworm-slim
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH="/app/.venv/bin:$PATH"
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates git \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 app
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --extra model --no-install-project
+COPY src ./src
+RUN uv sync --frozen --no-dev --extra model
+RUN mkdir /home/app/.opf && chown app:app /home/app/.opf
+
+USER app
+CMD ["privacy-gateway", "serve-inference", "--host", "0.0.0.0", "--port", "8081"]

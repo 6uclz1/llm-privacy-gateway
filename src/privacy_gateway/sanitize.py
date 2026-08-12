@@ -25,6 +25,21 @@ async def sanitize_json(value: Any, detector: Detector, policy: Policy) -> Sanit
     denied = False
     redacted = False
 
+    candidates: list[str] = []
+
+    def collect(current: Any, key: str | None = None) -> None:
+        if isinstance(current, dict):
+            for item_key, item in current.items():
+                collect(item, item_key)
+        elif isinstance(current, list):
+            for item in current:
+                collect(item)
+        elif isinstance(current, str) and key not in STRUCTURAL_STRING_KEYS and current.strip():
+            candidates.append(current)
+
+    collect(value)
+    detections = iter(await detector.detect_many(candidates))
+
     async def walk(current: Any, path: str, key: str | None = None) -> Any:
         nonlocal denied, redacted
         if isinstance(current, dict):
@@ -35,7 +50,7 @@ async def sanitize_json(value: Any, detector: Detector, policy: Policy) -> Sanit
         if isinstance(current, list):
             return [await walk(item, f"{path}[{index}]") for index, item in enumerate(current)]
         if isinstance(current, str) and key not in STRUCTURAL_STRING_KEYS and current.strip():
-            detection = await detector.detect(current)
+            detection = next(detections)
             if not detection.spans:
                 return current
             findings.append(

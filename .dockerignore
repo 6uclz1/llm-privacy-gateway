@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+dist
+node_modules
+cloudflare/worker/node_modules
+cloudflare/worker/.wrangler
+.env
+deploy/server/.env.server
+audit.jsonl
+__pycache__
+*.pyc

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -12,11 +13,11 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .audit import AuditEvent, AuditLogger
-from .detectors import Detector, build_detector
+from .detectors import Detector, DetectorUnavailable, build_detector
 from .models import PrivacyMode, ScanRequest, ScanResponse, ScanSpan
 from .policy import Policy
 from .sanitize import sanitize_json
-from .settings import Settings
+from .settings import DeploymentMode, Settings
 
 HOP_BY_HOP_HEADERS = {
     "connection",
@@ -52,7 +53,12 @@ def create_app(
 ) -> FastAPI:
     settings = settings or Settings()
     detector = detector or build_detector(
-        settings.backend, checkpoint=settings.checkpoint, device=settings.device
+        settings.backend,
+        checkpoint=settings.checkpoint,
+        device=settings.device,
+        inference_url=settings.inference_url,
+        inference_token=settings.inference_token,
+        inference_timeout_seconds=settings.inference_timeout_seconds,
     )
     audit = AuditLogger(settings.audit_path)
     owns_client = upstream_client is None
@@ -69,22 +75,32 @@ def create_app(
         yield
         if owns_client:
             await app.state.client.aclose()
+        await detector.aclose()
 
     app = FastAPI(
         title="LLM Privacy Gateway",
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs",
         redoc_url=None,
         lifespan=lifespan,
     )
 
     def authenticate(request: Request) -> None:
+        if settings.deployment_mode == DeploymentMode.SERVER:
+            presented = request.headers.get("x-privacy-origin-token", "")
+            expected = settings.origin_token or ""
+            if not secrets.compare_digest(presented.encode(), expected.encode()):
+                raise HTTPException(status_code=401, detail="Invalid origin token")
+            return
         expected = settings.gateway_token
         if expected is None:
             return
         authorization = request.headers.get("authorization", "")
         api_key = request.headers.get("x-api-key", "")
-        if authorization != f"Bearer {expected}" and api_key != expected:
+        if not (
+            secrets.compare_digest(authorization.encode(), f"Bearer {expected}".encode())
+            or secrets.compare_digest(api_key.encode(), expected.encode())
+        ):
             raise HTTPException(status_code=401, detail="Invalid privacy gateway token")
 
     def resolve_mode(requested: str | None) -> PrivacyMode:
@@ -102,7 +118,17 @@ def create_app(
             key: value
             for key, value in request.headers.items()
             if key.lower() not in HOP_BY_HOP_HEADERS
-            and key.lower() not in {"x-privacy-mode", "x-privacy-request-id"}
+            and key.lower()
+            not in {
+                "x-privacy-mode",
+                "x-privacy-request-id",
+                "x-privacy-origin-token",
+                "cf-access-client-id",
+                "cf-access-client-secret",
+                "cf-access-jwt-assertion",
+                "cf-connecting-ip",
+                "x-forwarded-for",
+            }
         }
         # Keep raw streaming byte handling simple and prevent compressed SSE from being
         # relayed without a matching Content-Encoding header.
@@ -112,7 +138,7 @@ def create_app(
         elif provider == "anthropic" and settings.anthropic_api_key:
             headers.pop("authorization", None)
             headers["x-api-key"] = settings.anthropic_api_key
-        elif settings.gateway_token:
+        elif settings.gateway_token or settings.deployment_mode == DeploymentMode.SERVER:
             raise HTTPException(
                 status_code=503,
                 detail=f"{provider.upper()} upstream credential is not configured",
@@ -146,7 +172,18 @@ def create_app(
             "backend": settings.backend,
             "mode": settings.mode,
             "bind": settings.host,
+            "deployment": settings.deployment_mode,
+            "inference": "remote" if settings.inference_url else "in-process",
         }
+
+    @app.get("/ready")
+    async def ready(request: Request) -> dict[str, str]:
+        authenticate(request)
+        try:
+            await detector.warmup()
+        except DetectorUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"status": "ready"}
 
     @app.post("/scan", response_model=ScanResponse)
     async def scan(request: Request, payload: ScanRequest) -> ScanResponse:
@@ -154,7 +191,10 @@ def create_app(
         # The authenticated local hook may deliberately ask for a stricter mode than
         # the proxy default. Header-based overrides on provider traffic remain gated.
         mode = payload.mode or settings.mode
-        return await run_scan(payload.text, mode)
+        try:
+            return await run_scan(payload.text, mode)
+        except DetectorUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @app.api_route(
         "/{provider}/v1/{path:path}",
@@ -177,9 +217,14 @@ def create_app(
         if content_length and content_length.isdigit():
             if int(content_length) > settings.max_request_bytes:
                 raise HTTPException(status_code=413, detail="Request exceeds privacy scan limit")
-        body = await request.body()
-        if len(body) > settings.max_request_bytes:
-            raise HTTPException(status_code=413, detail="Request exceeds privacy scan limit")
+        chunks: list[bytes] = []
+        received = 0
+        async for chunk in request.stream():
+            received += len(chunk)
+            if received > settings.max_request_bytes:
+                raise HTTPException(status_code=413, detail="Request exceeds privacy scan limit")
+            chunks.append(chunk)
+        body = b"".join(chunks)
 
         sanitized_body = body
         counts: dict[str, int] = {}
@@ -190,11 +235,14 @@ def create_app(
                 payload = json.loads(body)
             except json.JSONDecodeError as exc:
                 raise HTTPException(status_code=400, detail="Expected a JSON request body") from exc
-            result = await sanitize_json(
-                payload,
-                detector,
-                Policy(mode=mode, pseudonym_key=settings.pseudonym_key),
-            )
+            try:
+                result = await sanitize_json(
+                    payload,
+                    detector,
+                    Policy(mode=mode, pseudonym_key=settings.pseudonym_key),
+                )
+            except DetectorUnavailable as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
             counts = result.counts
             text_characters = sum(item.original_length for item in result.findings)
             if result.denied:

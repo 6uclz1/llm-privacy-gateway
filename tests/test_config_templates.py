@@ -10,6 +10,8 @@ def test_codex_config_uses_responses_api():
 
 
 def test_claude_hook_config_contains_both_boundaries():
-    rendered = json.loads(claude_hooks_config())
+    rendered = json.loads(claude_hooks_config("https://privacy.example.com"))
     assert "UserPromptSubmit" in rendered["hooks"]
     assert "PostToolUse" in rendered["hooks"]
+    command = rendered["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+    assert "https://privacy.example.com" in command
