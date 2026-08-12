@@ -21,10 +21,10 @@ def claude_shell_config(base_url: str = "http://127.0.0.1:8787") -> str:
     )
 
 
-def claude_hooks_config() -> str:
+def claude_hooks_config(base_url: str = "http://127.0.0.1:8787") -> str:
     hook = {
         "type": "command",
-        "command": "privacy-gateway hook-claude",
+        "command": f"privacy-gateway hook-claude --base-url {base_url}",
         "timeout": 30,
     }
     payload = {

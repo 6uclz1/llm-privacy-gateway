@@ -19,6 +19,8 @@ OpenAI Responses APIとAnthropic Messages APIを透過し、検出結果に応�
 - 本文・検出値を保存しないJSONL監査ログ
 - Codex設定、Claude Code設定、Claude Code hooks設定の生成
 - 日本語の合成評価データと評価スクリプト
+- Cloudflare Worker、Access、Tunnelを使うサーバープロファイル
+- APIとOPF推論を分離した認証付きマイクロサービス構成
 
 ## セットアップ
 
@@ -49,7 +51,23 @@ uv run privacy-gateway serve
 curl http://127.0.0.1:8787/health
 ```
 
-サーバーは`127.0.0.1`、`::1`、`localhost`以外へのbindを拒否します。
+ローカルプロファイルは`127.0.0.1`、`::1`、`localhost`以外へのbindを拒否します。
+
+## Server / Cloudflare
+
+サーバープロファイルでは、公開Edge、API、推論を分離します。Cloudflare Workerは認証、
+レート制限、経路制限、ストリーミング中継だけを担当し、2.7GBのOPF重みとプロバイダー鍵は
+保持しません。APIサービスがポリシーとプロバイダー鍵を持ち、非公開の推論サービスが
+Privacy Filterだけを実行します。
+
+構成、信頼境界、Docker Compose、Cloudflare Access/Tunnel、Workerの設定手順は
+[`docs/server-architecture.md`](docs/server-architecture.md)を参照してください。
+新規参画者向けのインタラクティブな全体図は
+[`docs/architecture.html`](docs/architecture.html)をブラウザで開いて確認できます。
+
+> [!IMPORTANT]
+> サーバープロファイルではCloudflareがTLSを終端するため、フィルタ前の本文はCloudflare基盤を
+> 通過します。「フィルタ前の平文を端末外へ出さない」ことが要件ならローカルプロファイルを使ってください。
 
 ## モード
 
@@ -186,7 +204,7 @@ CIではモデル重みをダウンロードせず、検出器を差し替えて
 ## 制約
 
 - テキストのみが対象です。画像、音声、バイナリ添付は検査しません。
-- CodexやClaude Codeのクラウド実行環境から、利用者PCのlocalhostには接続できません。
+- ローカルプロファイルはクラウド実行環境から接続できません。サーバープロファイルを利用してください。
 - API仕様に新しい本文形式が追加された場合は、文字列抽出の追随が必要です。
 - Claude EnterpriseのInference hooksは公開HTTPSのallow/denyサーバー向けで、本プロジェクトの
   localhostゲートウェイとは別経路です。同じ判定エンジンを使うアダプターは将来追加できます。

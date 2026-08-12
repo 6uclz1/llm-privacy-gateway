@@ -76,3 +76,23 @@ class ScanResponse(BaseModel):
     redacted_text: str
     spans: list[ScanSpan]
     counts: dict[str, int]
+
+
+class DetectRequest(BaseModel):
+    texts: list[str] = Field(min_length=1)
+
+
+class DetectedSpan(BaseModel):
+    label: str
+    start: int
+    end: int
+    text: str
+    score: float | None = None
+
+
+class DetectResult(BaseModel):
+    spans: list[DetectedSpan]
+
+
+class DetectResponse(BaseModel):
+    results: list[DetectResult]

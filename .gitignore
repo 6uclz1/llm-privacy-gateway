@@ -8,3 +8,5 @@ dist/
 .env
 audit.jsonl
 .coverage
+node_modules/
+.wrangler/
