@@ -1,5 +1,8 @@
 # Server architecture
 
+For an interactive Japanese overview intended for new contributors, open
+[`architecture.html`](architecture.html) in a browser.
+
 The server profile separates the public edge, provider proxy, privacy inference, and local
 agent configuration. The separation is deliberate: the 2.7 GB model does not fit a Worker,
 and neither model weights nor provider keys belong at the public edge.

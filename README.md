@@ -62,6 +62,8 @@ Privacy Filterだけを実行します。
 
 構成、信頼境界、Docker Compose、Cloudflare Access/Tunnel、Workerの設定手順は
 [`docs/server-architecture.md`](docs/server-architecture.md)を参照してください。
+新規参画者向けのインタラクティブな全体図は
+[`docs/architecture.html`](docs/architecture.html)をブラウザで開いて確認できます。
 
 > [!IMPORTANT]
 > サーバープロファイルではCloudflareがTLSを終端するため、フィルタ前の本文はCloudflare基盤を
