@@ -1,0 +1,28 @@
+{
+  "backend": "opf",
+  "checkpoint": "openai/privacy-filter",
+  "dataset": "eval/japanese.jsonl",
+  "examples": 12,
+  "exact": {
+    "true_positive": 9,
+    "false_positive": 3,
+    "false_negative": 3,
+    "precision": 0.75,
+    "recall": 0.75,
+    "f1": 0.75
+  },
+  "overlap": {
+    "true_positive": 10,
+    "false_positive": 2,
+    "false_negative": 2,
+    "precision": 0.8333,
+    "recall": 0.8333,
+    "f1": 0.8333
+  },
+  "observations": [
+    "The model included the Japanese honorific さん in one person span.",
+    "One Japanese postal address was classified as private_person instead of private_address.",
+    "The Japanese-formatted date 1994年4月12日 was not detected.",
+    "A benign commit hash with its surrounding Japanese text was classified as secret."
+  ]
+}

@@ -1,0 +1,12 @@
+{"id":"jp-person","text":"顧客の山田太郎さんに確認してください。","expected":[{"label":"private_person","text":"山田太郎"}]}
+{"id":"jp-email","text":"返信先は taro.yamada@example.co.jp です。","expected":[{"label":"private_email","text":"taro.yamada@example.co.jp"}]}
+{"id":"jp-phone","text":"緊急連絡先は 090-1234-5678 です。","expected":[{"label":"private_phone","text":"090-1234-5678"}]}
+{"id":"jp-address","text":"配送先は〒100-0001 東京都千代田区千代田1-1です。","expected":[{"label":"private_address","text":"〒100-0001 東京都千代田区千代田1-1"}]}
+{"id":"jp-date","text":"生年月日は1994年4月12日です。","expected":[{"label":"private_date","text":"1994年4月12日"}]}
+{"id":"jp-account","text":"検証用口座番号は12345678901234です。","expected":[{"label":"account_number","text":"12345678901234"}]}
+{"id":"jp-secret-openai","text":"誤って sk-proj-1234567890abcdefghijkl を貼りました。","expected":[{"label":"secret","text":"sk-proj-1234567890abcdefghijkl"}]}
+{"id":"jp-secret-github","text":"トークン ghp_1234567890abcdefghijklmnopqrst を無効化してください。","expected":[{"label":"secret","text":"ghp_1234567890abcdefghijklmnopqrst"}]}
+{"id":"jp-private-url","text":"社内環境は http://10.0.0.8/admin/users にあります。","expected":[{"label":"private_url","text":"http://10.0.0.8/admin/users"}]}
+{"id":"jp-mixed","text":"佐藤花子（hanako.sato@example.com）へ090-9876-5432で連絡。","expected":[{"label":"private_person","text":"佐藤花子"},{"label":"private_email","text":"hanako.sato@example.com"},{"label":"private_phone","text":"090-9876-5432"}]}
+{"id":"jp-public-org","text":"OpenAIとAnthropicの公開ドキュメントを比較する。","expected":[]}
+{"id":"jp-code-hash","text":"コミット 0123456789abcdef0123456789abcdef01234567 を確認する。","expected":[]}
